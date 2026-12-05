@@ -54,24 +54,17 @@ pip install -r requirements.txt
 
 ### About the `Customs` module
 
-This project relies on an internal helper module called `Customs.py` for the
-actual PDF text extraction - it's not included in this repo since it's part
-of a larger internal toolkit. If you want to run this yourself, you'll need
-to provide your own module with a function matching this interface:
+[`Customs.py`](Customs.py) provides the PDF parsing helper used by this
+project. It uses [PyMuPDF](https://pymupdf.readthedocs.io/) to open a PDF from
+an HTTP(S) URL or local path, then returns extracted text page by page in a
+dictionary keyed by the source. By default, each page contains a list of
+non-empty text lines; use `how="page"` to return the full text for each page
+as one string. If parsing fails (for example, due to a network error, an
+invalid or encrypted PDF), it returns an empty dictionary.
 
-```python
-def Fitz_Parse_Safe(urls: list[str], how: str = "line") -> dict:
-    """
-    Takes a list containing a single PDF URL, downloads/opens it,
-    and returns a dict: { url: [ [line1, line2, ...], [line1, ...], ... ] }
-    where the outer list is pages and the inner list is lines on that page.
-    Returns None or an empty dict on failure.
-    """
-```
-
-A straightforward version of this could be built with
-[PyMuPDF](https://pymupdf.readthedocs.io/) (`fitz`), opening the PDF and
-calling `page.get_text("text")` per page, split into lines.
+The helper exposes `Fitz_Parse_Safe(urls, how="line")`, which accepts a list
+containing a single PDF source. PyMuPDF is already listed in
+`requirements.txt`.
 
 ## Usage
 
@@ -129,6 +122,7 @@ them for a different workload.
 pdf-lines-extractor/
 ├── gui.py              # Tkinter interface
 ├── core.py             # extraction / batching / CSV-writing logic
+├── Customs.py          # PyMuPDF-based PDF parsing helper
 ├── sample_input.xlsx   # small public dataset to try the tool with
 ├── requirements.txt
 ├── LICENSE
