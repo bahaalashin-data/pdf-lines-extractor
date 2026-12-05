@@ -37,9 +37,9 @@ Excel file (list of PDF URLs)
   append the results to the output CSV
 ```
 
-Each PDF is processed in its own subprocess with a timeout. If it doesn't
-finish in time, it's marked as failed and the tool moves on to the next one
-instead of hanging.
+PDFs are processed by a worker process that is reused for the batch. If a PDF
+exceeds its timeout, the worker is stopped, that file is marked as failed,
+and a fresh worker handles the next file.
 
 ## Requirements
 

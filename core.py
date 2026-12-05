@@ -1,13 +1,15 @@
 # reads the excel file, pulls text from each PDF, writes to CSV in batches
 # kept separate from gui.py so it can be reused/tested without tkinter
 
-# needs a Customs module (not included here) with a Fitz_Parse_Safe(urls, how="line")
-# function - see README for the expected interface
+# Customs.py provides the Fitz_Parse_Safe(urls, how="line") PDF parser.
 
 import os
 import gc
+import multiprocessing
+import pickle
+import tempfile
 import warnings
-from concurrent.futures import ProcessPoolExecutor, TimeoutError
+from multiprocessing.connection import wait
 
 warnings.filterwarnings("ignore")
 
@@ -20,26 +22,130 @@ except Exception as e:
     CUSTOMS_IMPORT_ERROR = str(e)
 
 
+def _parse_pdf_worker(connection):
+    try:
+        while True:
+            task = connection.recv()
+            if task is None:
+                break
+
+            url, result_path = task
+            try:
+                result = Customs.Fitz_Parse_Safe([url], how="line")
+                payload = (True, result)
+            except Exception as error:
+                payload = (False, str(error))
+
+            with open(result_path, "wb") as result_file:
+                pickle.dump(payload, result_file)
+            connection.send(True)
+    finally:
+        connection.close()
+
+
+def _start_parser_worker(context):
+    parent_connection, child_connection = context.Pipe()
+    process = context.Process(
+        target=_parse_pdf_worker,
+        args=(child_connection,),
+    )
+    try:
+        process.start()
+    except Exception:
+        parent_connection.close()
+        child_connection.close()
+        raise
+    child_connection.close()
+    return process, parent_connection
+
+
+def _stop_parser_worker(process, connection, terminate=False):
+    if process.is_alive():
+        if terminate:
+            process.terminate()
+        else:
+            try:
+                connection.send(None)
+            except (BrokenPipeError, EOFError, OSError):
+                pass
+        process.join(timeout=1)
+
+    if process.is_alive():
+        process.terminate()
+        process.join()
+    else:
+        process.join()
+
+    connection.close()
+    process.close()
+
+
 def process_batch(pdf_urls, seconds_to_wait, stop_event, log_fn):
-    # each url runs in its own subprocess with a timeout, so one slow/dead
-    # PDF doesn't hang the whole batch - failed ones just get None
+    # Reuse one parser process; replace it if a PDF exceeds its timeout.
     results = {}
-    with ProcessPoolExecutor(max_workers=1) as executor:
+    context = multiprocessing.get_context("spawn")
+    process = None
+    connection = None
+    try:
         for url in pdf_urls:
             if stop_event.is_set():
                 break
+            result_path = None
             try:
-                future = executor.submit(Customs.Fitz_Parse_Safe, [url], how="line")
-                res = future.result(timeout=seconds_to_wait)
-                if res and url in res:
-                    results[url] = res[url]
-            except TimeoutError:
+                if process is None or not process.is_alive():
+                    if process is not None:
+                        _stop_parser_worker(process, connection, terminate=True)
+                        process = connection = None
+                    process, connection = _start_parser_worker(context)
+
+                file_descriptor, result_path = tempfile.mkstemp(
+                    prefix="pdf-lines-"
+                )
+                os.close(file_descriptor)
+
+                connection.send((url, result_path))
+                ready = wait(
+                    [connection, process.sentinel],
+                    timeout=seconds_to_wait,
+                )
+
+                if connection in ready:
+                    connection.recv()
+                    with open(result_path, "rb") as result_file:
+                        success, payload = pickle.load(result_file)
+                    if success and payload and url in payload:
+                        results[url] = payload[url]
+                    else:
+                        results[url] = None
+                        if not success:
+                            log_fn(f"  Error on {url}: {payload}")
+                elif process.sentinel in ready:
+                    process.join()
+                    results[url] = None
+                    log_fn(
+                        f"  Error on {url}: parser process exited "
+                        f"with code {process.exitcode}"
+                    )
+                    _stop_parser_worker(process, connection, terminate=True)
+                    process = connection = None
+                else:
+                    _stop_parser_worker(process, connection, terminate=True)
+                    process = connection = None
+                    results[url] = None
+                    log_fn(f"  Timeout: {url}")
+            except Exception as error:
                 results[url] = None
-                log_fn(f"  Timeout: {url}")
-            except Exception as e:
-                results[url] = None
-                log_fn(f"  Error on {url}: {e}")
+                log_fn(f"  Error on {url}: {error}")
+                if process is not None:
+                    _stop_parser_worker(process, connection, terminate=True)
+                    process = connection = None
+            finally:
+                if result_path and os.path.exists(result_path):
+                    os.remove(result_path)
             gc.collect()
+    finally:
+        if process is not None:
+            _stop_parser_worker(process, connection)
     return results
 
 
