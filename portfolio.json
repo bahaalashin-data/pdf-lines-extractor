@@ -1,0 +1,24 @@
+{
+  "title": "PDF Lines Extractor",
+  "label": "Personal project · Desktop tool",
+  "order": 2,
+  "tagline": "A desktop tool that turns a list of PDF links in Excel into one flat CSV, one row per line of text.",
+  "problem": [
+    "Pulling text out of thousands of PDFs was a repetitive manual task.",
+    "The output had to be a flat, analyzable format, with the original Excel columns kept alongside it."
+  ],
+  "solution": [
+    "Reads PDF URLs from an Excel file and carries every original column through to the output.",
+    "Extracts every line of text from every page, writing one CSV row per line.",
+    "Runs each PDF in its own subprocess with a timeout, so one slow or broken file never stalls the batch.",
+    "Writes to CSV after every batch, so an interrupted run keeps everything already processed.",
+    "Frees memory after each batch, designed to stay predictable on runs of 50,000+ PDFs.",
+    "Tkinter GUI with a live progress bar, a log panel, and configurable URL column, timeout and batch size. Stop finishes the current batch cleanly.",
+    "Extraction logic (core.py) is separate from the GUI (gui.py), so it can be reused from a script."
+  ],
+  "stack": ["Python", "Tkinter", "Subprocess", "Excel", "CSV", "PyInstaller"],
+  "screenshots": [
+    { "src": "docs/Screenshot.png", "caption": "The desktop interface" }
+  ],
+  "links": []
+}
