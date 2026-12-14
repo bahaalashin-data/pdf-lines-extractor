@@ -17,10 +17,14 @@ wrapped it in a GUI so it's easier to run without touching code each time.
 
 - Point-and-click GUI (Tkinter, no extra install needed beyond Python itself)
 - Per-file timeout, so one slow or broken PDF doesn't stall the whole batch
-- Batched, incremental CSV writing - if the run gets interrupted, you don't
-  lose everything that was already processed
-- Live progress bar + log panel while it runs
-- Configurable URL column name, timeout, and batch size from the UI
+- Optional retry with a longer timeout for slow PDFs
+- Visual line grouping based on word positions, including rotated pages
+- Detection of image-only PDFs that need OCR
+- Batched CSV writing - results from completed batches remain saved if a run
+  stops or is interrupted
+- A separate `_failed.xlsx` report and live failed-PDF list
+- Live progress, success/failure/timeout counts, and log panel
+- Configurable timeout, retry timeout, and batch size from the UI
 
 ## How it works
 
@@ -37,14 +41,16 @@ Excel file (list of PDF URLs)
   append the results to the output CSV
 ```
 
-PDFs are processed by a worker process that is reused for the batch. If a PDF
-exceeds its timeout, the worker is stopped, that file is marked as failed,
-and a fresh worker handles the next file.
+PDFs are processed by a warmed worker process. If a PDF exceeds its timeout,
+the worker is stopped and restarted; an optional longer retry is attempted
+before the file is marked as failed. Extracted words are grouped into visual
+lines using their page positions. Image-only PDFs are reported as requiring
+OCR; OCR itself is not performed.
 
 ## Requirements
 
 - Python 3.9+
-- A `Customs` module that provides the actual PDF parsing (see below)
+- The included `Customs.py` module for reading local and HTTP(S) PDFs
 
 Install the Python dependencies:
 
@@ -54,17 +60,12 @@ pip install -r requirements.txt
 
 ### About the `Customs` module
 
-[`Customs.py`](Customs.py) provides the PDF parsing helper used by this
-project. It uses [PyMuPDF](https://pymupdf.readthedocs.io/) to open a PDF from
-an HTTP(S) URL or local path, then returns extracted text page by page in a
-dictionary keyed by the source. By default, each page contains a list of
-non-empty text lines; use `how="page"` to return the full text for each page
-as one string. If parsing fails (for example, due to a network error, an
-invalid or encrypted PDF), it returns an empty dictionary.
+[`Customs.py`](Customs.py) provides the PDF source helpers used by the core.
+It reads local PDFs and downloads HTTP(S) PDFs; PyMuPDF opens and extracts the
+document in the worker process. Its `Fitz_Parse_Safe(urls, how="line")`
+helper remains available for callers that need text page by page.
 
-The helper exposes `Fitz_Parse_Safe(urls, how="line")`, which accepts a list
-containing a single PDF source. PyMuPDF is already listed in
-`requirements.txt`.
+Install `xlrd` as well as `openpyxl` to enable both `.xls` and `.xlsx` input.
 
 ## Usage
 
@@ -74,18 +75,23 @@ containing a single PDF source. PyMuPDF is already listed in
    python gui.py
    ```
 
-2. Pick your input Excel file. It needs at least one column with PDF URLs
-   (default column name: `PDF_URL` - you can change this in the UI if yours
-   is named differently). Any other columns in the file are carried through
-   to the output as-is.
+2. Pick your input Excel file. It needs a `PDF_URL` column containing PDF
+    URLs or local PDF paths. If your column has a different name, change the
+    `PDF_URL_COLUMN` constant in `gui.py`. Any other columns are carried
+    through to the output.
 
 3. Pick where you want the output CSV saved.
 
-4. Adjust the timeout / batch size if needed (see below for why the
-   defaults are what they are).
+4. Adjust the timeout, retry timeout, and batch size if needed.
 
-5. Hit **Start**. You can hit **Stop** at any point - it'll finish the
-   current batch and stop cleanly rather than cutting off mid-write.
+5. Hit **Start**. You can hit **Stop** at any point; the current file finishes
+   before processing stops and the completed batch is saved.
+
+The CSV keeps the original Excel columns and has one row per extracted line.
+Each distinct PDF URL is processed once; if the URL appears multiple times,
+the first matching Excel row supplies the columns in the CSV. PDFs that fail
+are recorded in `<output-name>_failed.xlsx` with the reason and are omitted
+from the CSV.
 
 ### Sample input
 
@@ -106,6 +112,9 @@ practice). If you're pointing this at PDFs on the open internet instead
 predictable - bump this up to 20-30 seconds or you'll see files fail with a
 timeout that would've succeeded given more time.
 
+**Retry timeout: 20 seconds.** A file that reaches the initial timeout is
+retried once with this longer timeout. Set it to `0` to disable retries.
+
 **Batch size: 100.** This is a balance between three things:
 - *data safety* - smaller batches mean less is lost if the process gets
   killed mid-run, since we write to CSV after every batch
@@ -125,6 +134,8 @@ pdf-lines-extractor/
 ├── Customs.py          # PyMuPDF-based PDF parsing helper
 ├── sample_input.xlsx   # small public dataset to try the tool with
 ├── requirements.txt
+├── tests/
+│   └── test_core.py    # parser and extraction tests
 ├── LICENSE
 └── README.md
 ```

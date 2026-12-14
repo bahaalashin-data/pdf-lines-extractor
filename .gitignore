@@ -14,6 +14,8 @@ dist/
 # Local run data (don't accidentally commit real input/output files)
 input*.xlsx
 output*.csv
+*_output.csv
+*_failed.xlsx
 *.log
 
 # but keep the sample file that ships with the repo

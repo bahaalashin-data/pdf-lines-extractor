@@ -1,228 +1,381 @@
-"""
-Desktop GUI for the PDF line extractor. All the actual PDF/CSV work lives
-in core.py - this file is just the Tkinter window around it.
-
-Run it with: python gui.py
-"""
+"""Tkinter interface for the PDF text extractor."""
 
 import os
 import queue
+import socket
 import threading
-
+import multiprocessing
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox, scrolledtext
+from tkinter import filedialog, messagebox, ttk
 
-from core import run_extraction
+from core import run_extraction, shutdown_worker
 
-DEFAULT_URL_COLUMN = "PDF_URL"
-DEFAULT_TIMEOUT_SECONDS = 5
-DEFAULT_BATCH_SIZE = 100
+LOCK_PORT = 48653
+PDF_URL_COLUMN = "PDF_URL"
 
 
-class ExtractorApp:
-    def __init__(self, root):
-        self.root = root
-        self.root.title("PDF Lines Extractor")
-        self.root.geometry("900x750")
-        self.root.minsize(650, 520)
+class ExtractorApp(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("PDF Text Extractor")
+        self.geometry("720x700")
+        self.minsize(640, 700)
 
+        self.q = queue.Queue()
         self.stop_event = threading.Event()
         self.worker_thread = None
-        self.log_queue = queue.Queue()
+        self.closing = False
+        self.last_error = None
 
-        self._build_ui()
-        self.root.after(100, self._poll_log_queue)
+        self.var_input = tk.StringVar()
+        self.var_output = tk.StringVar()
+        self.var_timeout = tk.IntVar(value=5)
+        self.var_retry = tk.IntVar(value=20)
+        self.var_batch = tk.IntVar(value=100)
 
-    # UI layout
-    def _build_ui(self):
-        pad = {"padx": 10, "pady": 6}
+        self._build()
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.after(100, self._poll)
 
-        main = ttk.Frame(self.root)
-        main.pack(fill="both", expand=True)
+    def _build(self):
+        pad = {"padx": 10, "pady": 5}
+        settings = ttk.LabelFrame(self, text="Settings")
+        settings.pack(fill="x", padx=10, pady=10)
+        settings.columnconfigure(1, weight=1)
 
-        settings = ttk.LabelFrame(main, text="Settings")
-        settings.pack(fill="x", **pad)
-
-        # input file
-        ttk.Label(settings, text="Input file (Excel):").grid(row=0, column=0, sticky="w", padx=(8, 2), pady=6)
-        self.input_var = tk.StringVar()
-        ttk.Entry(settings, textvariable=self.input_var, width=55).grid(row=0, column=1, padx=2, pady=6)
-        ttk.Button(settings, text="Browse...", command=self._browse_input).grid(row=0, column=2, padx=(2, 8))
-
-        # output file
-        ttk.Label(settings, text="Output file (CSV):").grid(row=1, column=0, sticky="w", padx=(8, 2), pady=6)
-        self.output_var = tk.StringVar()
-        ttk.Entry(settings, textvariable=self.output_var, width=55).grid(row=1, column=1, padx=2, pady=6)
-        ttk.Button(settings, text="Browse...", command=self._browse_output).grid(row=1, column=2, padx=(2, 8))
-
-        # url column name
-        ttk.Label(settings, text="URL column name:").grid(row=2, column=0, sticky="w", padx=(8, 2), pady=6)
-        self.column_var = tk.StringVar(value=DEFAULT_URL_COLUMN)
-        ttk.Entry(settings, textvariable=self.column_var, width=20).grid(row=2, column=1, sticky="w", padx=2, pady=6)
-
-        # timeout - see README for why 5s is the default
-        ttk.Label(settings, text="Timeout per file (seconds):").grid(row=3, column=0, sticky="w", padx=(8, 2), pady=6)
-        timeout_frame = ttk.Frame(settings)
-        timeout_frame.grid(row=3, column=1, columnspan=2, sticky="w", padx=2, pady=6)
-        self.timeout_var = tk.IntVar(value=DEFAULT_TIMEOUT_SECONDS)
-        ttk.Spinbox(timeout_frame, from_=1, to=600, textvariable=self.timeout_var, width=10).pack(side="left")
+        ttk.Label(settings, text="Input Excel:").grid(
+            row=0, column=0, sticky="w", **pad
+        )
+        ttk.Entry(settings, textvariable=self.var_input).grid(
+            row=0, column=1, sticky="ew", **pad
+        )
+        ttk.Button(settings, text="Browse", command=self._pick_input).grid(
+            row=0, column=2, **pad
+        )
         ttk.Label(
-            timeout_frame, text="(external / internet PDFs usually need more than this - see README)",
-            foreground="#888888",
-        ).pack(side="left", padx=(6, 0))
+            settings,
+            text="Input: Excel file (.xlsx or .xls) with a PDF_URL column.",
+            wraplength=560,
+        ).grid(row=1, column=0, columnspan=3, sticky="w", padx=10)
 
-        # batch size
-        ttk.Label(settings, text="Batch size (save every N files):").grid(row=4, column=0, sticky="w", padx=(8, 2), pady=6)
-        self.batch_var = tk.IntVar(value=DEFAULT_BATCH_SIZE)
-        ttk.Spinbox(settings, from_=1, to=5000, textvariable=self.batch_var, width=10).grid(
-            row=4, column=1, sticky="w", padx=4, pady=6
+        ttk.Label(settings, text="Output CSV:").grid(
+            row=2, column=0, sticky="w", **pad
+        )
+        ttk.Entry(settings, textvariable=self.var_output).grid(
+            row=2, column=1, sticky="ew", **pad
+        )
+        ttk.Button(settings, text="Browse", command=self._pick_output).grid(
+            row=2, column=2, **pad
         )
 
-        # start / stop
-        btns = ttk.Frame(main)
-        btns.pack(fill="x", **pad)
-        self.start_btn = ttk.Button(btns, text="Start", command=self._on_start)
-        self.start_btn.pack(side="left", padx=4)
-        self.stop_btn = ttk.Button(btns, text="Stop", command=self._on_stop, state="disabled")
-        self.stop_btn.pack(side="left", padx=4)
+        ttk.Label(settings, text="Timeout per file (sec):").grid(
+            row=3, column=0, sticky="w", **pad
+        )
+        ttk.Spinbox(
+            settings, from_=1, to=600, textvariable=self.var_timeout, width=8
+        ).grid(row=3, column=1, sticky="w", **pad)
 
-        # progress bar
-        prog_frame = ttk.Frame(main)
-        prog_frame.pack(fill="x", **pad)
-        self.progress = ttk.Progressbar(prog_frame, orient="horizontal", mode="determinate")
-        self.progress.pack(fill="x", side="left", expand=True)
-        self.progress_label = ttk.Label(prog_frame, text="0 / 0")
-        self.progress_label.pack(side="left", padx=8)
+        ttk.Label(settings, text="Retry timeout (sec, 0 = off):").grid(
+            row=4, column=0, sticky="w", **pad
+        )
+        ttk.Spinbox(
+            settings, from_=0, to=1200, textvariable=self.var_retry, width=8
+        ).grid(row=4, column=1, sticky="w", **pad)
 
-        # log
-        log_frame = ttk.LabelFrame(main, text="Log")
-        log_frame.pack(fill="both", expand=True, **pad)
-        self.log_box = scrolledtext.ScrolledText(log_frame, wrap="word", height=15, state="disabled")
-        self.log_box.pack(fill="both", expand=True, padx=6, pady=6)
+        ttk.Label(settings, text="Batch size (save every N):").grid(
+            row=5, column=0, sticky="w", **pad
+        )
+        ttk.Spinbox(
+            settings, from_=1, to=5000, textvariable=self.var_batch, width=8
+        ).grid(row=5, column=1, sticky="w", **pad)
 
-        # status + credit
-        self.status_var = tk.StringVar(value="Ready.")
-        ttk.Label(main, textvariable=self.status_var, anchor="w").pack(fill="x", padx=10, pady=(0, 2))
-        ttk.Label(main, text="Developed by BaHaa", anchor="center", foreground="#888888").pack(
-            fill="x", padx=10, pady=(0, 8)
+        buttons = ttk.Frame(self)
+        buttons.pack(fill="x", padx=10)
+        self.btn_start = ttk.Button(buttons, text="Start", command=self._start)
+        self.btn_start.pack(side="left")
+        self.btn_stop = ttk.Button(
+            buttons, text="Stop", command=self._stop, state="disabled"
+        )
+        self.btn_stop.pack(side="left", padx=8)
+
+        self.progress = ttk.Progressbar(self, mode="determinate")
+        self.progress.pack(fill="x", padx=10, pady=(12, 2))
+        self.lbl_stats = ttk.Label(self, text="Ready.")
+        self.lbl_stats.pack(anchor="w", padx=10)
+
+        self.tabs = ttk.Notebook(self)
+        self.tabs.pack(fill="both", expand=True, padx=10, pady=10)
+
+        log_frame = ttk.Frame(self.tabs)
+        self.tabs.add(log_frame, text="Log")
+        self.txt = tk.Text(log_frame, height=10, state="disabled", wrap="word")
+        log_scroll = ttk.Scrollbar(log_frame, command=self.txt.yview)
+        self.txt.configure(yscrollcommand=log_scroll.set)
+        log_scroll.pack(side="right", fill="y")
+        self.txt.pack(fill="both", expand=True)
+
+        failures_frame = ttk.Frame(self.tabs)
+        self.tabs.add(failures_frame, text="Failed PDFs")
+        self.failures = ttk.Treeview(
+            failures_frame, columns=("pdf", "comment"), show="headings"
+        )
+        self.failures.heading("pdf", text="PDF")
+        self.failures.heading("comment", text="Comment")
+        self.failures.column("pdf", width=300)
+        self.failures.column("comment", width=360)
+        failures_scroll = ttk.Scrollbar(
+            failures_frame, command=self.failures.yview
+        )
+        failures_horizontal = ttk.Scrollbar(
+            failures_frame, orient="horizontal", command=self.failures.xview
+        )
+        self.failures.configure(
+            yscrollcommand=failures_scroll.set,
+            xscrollcommand=failures_horizontal.set,
+        )
+        failures_scroll.pack(side="right", fill="y")
+        failures_horizontal.pack(side="bottom", fill="x")
+        self.failures.pack(fill="both", expand=True)
+
+        self.footer = ttk.Label(self, text="Developed by BaHaa", cursor="hand2")
+        self.footer.pack(anchor="e", padx=12, pady=(0, 8))
+        self.footer.bind(
+            "<Enter>", lambda _event: self.footer.configure(foreground="#1769aa")
+        )
+        self.footer.bind(
+            "<Leave>", lambda _event: self.footer.configure(foreground="")
         )
 
-    # file pickers
-    def _browse_input(self):
+    def _pick_input(self):
         path = filedialog.askopenfilename(
-            title="Select the input Excel file",
-            filetypes=[("Excel files", "*.xlsx *.xls"), ("All files", "*.*")],
+            filetypes=[
+                ("Excel files", "*.xlsx *.xls"),
+                ("All files", "*.*"),
+            ]
         )
         if path:
-            self.input_var.set(path)
-            if not self.output_var.get():
-                self.output_var.set(os.path.join(os.path.dirname(path), "output.csv"))
+            self.var_input.set(path)
+            if not self.var_output.get():
+                self.var_output.set(os.path.splitext(path)[0] + "_output.csv")
 
-    def _browse_output(self):
+    def _pick_output(self):
         path = filedialog.asksaveasfilename(
-            title="Choose where to save the output CSV",
             defaultextension=".csv",
-            filetypes=[("CSV files", "*.csv"), ("All files", "*.*")],
+            filetypes=[("CSV files", "*.csv")],
         )
         if path:
-            self.output_var.set(path)
+            self.var_output.set(path)
 
-    # start / stop
+    def _log(self, text):
+        if text.startswith("ERROR:"):
+            self.last_error = text[len("ERROR:"):].strip()
+        self.q.put(("log", text))
 
-    def _on_start(self):
-        input_path = self.input_var.get().strip()
-        output_path = self.output_var.get().strip()
-        url_column = self.column_var.get().strip() or DEFAULT_URL_COLUMN
+    def _set_running(self, running):
+        self.btn_start.configure(state="disabled" if running else "normal")
+        self.btn_stop.configure(state="normal" if running else "disabled")
 
-        if not input_path:
-            messagebox.showwarning("Missing input", "Please select an input file first.")
+    def _start(self):
+        if self.worker_thread and self.worker_thread.is_alive():
+            return
+
+        input_path = self.var_input.get().strip()
+        output_path = self.var_output.get().strip()
+        if not input_path or not os.path.exists(input_path):
+            messagebox.showerror("Error", "Input file not found.")
+            return
+        if os.path.splitext(input_path)[1].lower() not in (".xlsx", ".xls"):
+            messagebox.showerror(
+                "Error", "Input must be an Excel file (.xlsx or .xls)."
+            )
             return
         if not output_path:
-            messagebox.showwarning("Missing output", "Please choose where to save the output.")
+            messagebox.showerror("Error", "Please choose an output CSV path.")
+            return
+        if os.path.splitext(output_path)[1].lower() != ".csv":
+            messagebox.showerror("Error", "Output must be a CSV file (.csv).")
             return
 
-        params = {
-            "input_path": input_path,
-            "output_path": output_path,
-            "url_column": url_column,
-            "timeout": int(self.timeout_var.get()),
-            "batch_size": int(self.batch_var.get()),
-        }
+        failed_output = os.path.splitext(output_path)[0] + "_failed.xlsx"
+        input_abs = os.path.normcase(os.path.abspath(input_path))
+        if input_abs in {
+            os.path.normcase(os.path.abspath(output_path)),
+            os.path.normcase(os.path.abspath(failed_output)),
+        }:
+            messagebox.showerror("Error", "Input and output files must be different.")
+            return
 
-        self._clear_log()
+        try:
+            params = {
+                "input_path": input_path,
+                "output_path": output_path,
+                "url_column": PDF_URL_COLUMN,
+                "timeout": int(self.var_timeout.get()),
+                "retry_timeout": int(self.var_retry.get()),
+                "batch_size": int(self.var_batch.get()),
+            }
+        except (tk.TclError, ValueError):
+            messagebox.showerror(
+                "Error", "Timeout, retry timeout, and batch size must be numbers."
+            )
+            return
+        if (
+            params["timeout"] < 1
+            or params["retry_timeout"] < 0
+            or params["batch_size"] < 1
+        ):
+            messagebox.showerror(
+                "Error",
+                "Timeout must be at least 1, retry timeout cannot be negative, "
+                "and batch size must be at least 1.",
+            )
+            return
+
         self.stop_event.clear()
+        self.last_error = None
+        for item in self.failures.get_children():
+            self.failures.delete(item)
+        self._clear_log()
+        self._set_running(True)
         self.progress["value"] = 0
-        self.progress_label.config(text="0 / 0")
-        self.start_btn.config(state="disabled")
-        self.stop_btn.config(state="normal")
-        self.status_var.set("Running...")
-
+        self.lbl_stats.configure(text="Starting...")
         self.worker_thread = threading.Thread(
             target=run_extraction,
-            args=(params, self.stop_event, self._log, self._update_progress, self._on_done),
+            args=(
+                params,
+                self.stop_event,
+                self._log,
+                self._update_progress,
+                self._on_done,
+                self._add_failure,
+                self._update_stats,
+            ),
             daemon=True,
         )
         self.worker_thread.start()
 
-    def _on_stop(self):
+    def _stop(self):
         self.stop_event.set()
-        self.status_var.set("Stopping after the current batch finishes...")
-        self.stop_btn.config(state="disabled")
+        self.btn_stop.configure(state="disabled")
+        self._log("Stopping after the current file...")
 
-    def _on_done(self, success):
-        def update():
-            self.start_btn.config(state="normal")
-            self.stop_btn.config(state="disabled")
-            self.status_var.set("Done." if success else "Stopped, or an error occurred - check the log.")
-        self.root.after(0, update)
+    def _on_close(self):
+        self.closing = True
+        self.stop_event.set()
+        try:
+            shutdown_worker()
+        finally:
+            self.destroy()
 
-    # thread-safe logging / progress (worker thread -> queue -> UI thread)
-    def _log(self, message):
-        self.log_queue.put(("log", message))
+    def _add_failure(self, source, comment):
+        self.q.put(("failure", (source, comment)))
 
     def _update_progress(self, done, total):
-        self.log_queue.put(("progress", (done, total)))
+        self.q.put(("progress", (done, total)))
 
-    def _poll_log_queue(self):
+    def _update_stats(self, done, total, ok, failed, timeouts):
+        self.q.put(("stats", (done, total, ok, failed, timeouts)))
+
+    def _on_done(self, success):
+        if self.closing:
+            return
+
+        def update():
+            if self.closing:
+                return
+            self._set_running(False)
+            if success:
+                status = "Done!"
+            elif self.stop_event.is_set():
+                status = "Stopped."
+            else:
+                messagebox.showerror(
+                    "Error",
+                    self.last_error or "Extraction failed. Check the log for details.",
+                )
+                self.lbl_stats.configure(text="Finished with errors; see the log.")
+                return
+            self.lbl_stats.configure(text=status)
+            self._show_completion_dialog(status)
+
+        self.after(0, update)
+
+    def _show_completion_dialog(self, status):
+        dialog = tk.Toplevel(self)
+        dialog.title("Finished")
+        dialog.transient(self)
+        dialog.resizable(False, False)
+
+        content = ttk.Frame(dialog, padding=16)
+        content.pack(fill="both", expand=True)
+        ttk.Label(
+            content, text=status, font=("TkDefaultFont", 10, "bold")
+        ).pack(anchor="w", pady=(0, 12))
+        ttk.Button(content, text="OK", command=dialog.destroy).pack(anchor="e")
+        dialog.update_idletasks()
+        dialog.geometry(f"320x{dialog.winfo_reqheight()}")
+        dialog.grab_set()
+        dialog.focus_set()
+
+    def _poll(self):
         try:
             while True:
-                kind, payload = self.log_queue.get_nowait()
+                kind, payload = self.q.get_nowait()
                 if kind == "log":
-                    self.log_box.config(state="normal")
-                    self.log_box.insert("end", payload + "\n")
-                    self.log_box.see("end")
-                    self.log_box.config(state="disabled")
+                    self.txt.configure(state="normal")
+                    self.txt.insert("end", payload + "\n")
+                    self.txt.see("end")
+                    self.txt.configure(state="disabled")
                 elif kind == "progress":
                     done, total = payload
                     self.progress["maximum"] = max(total, 1)
                     self.progress["value"] = done
-                    self.progress_label.config(text=f"{done} / {total}")
+                elif kind == "stats":
+                    done, total, ok, failed, timeouts = payload
+                    self.progress["maximum"] = max(total, 1)
+                    self.progress["value"] = done
+                    self.lbl_stats.configure(
+                        text=(
+                            f"{done}/{total}   |   OK: {ok}   "
+                            f"Failed: {failed}   (Timeouts: {timeouts})"
+                        )
+                    )
+                elif kind == "failure":
+                    source, comment = payload
+                    self.failures.insert("", "end", values=(source, comment))
         except queue.Empty:
             pass
-        self.root.after(100, self._poll_log_queue)
+        if not self.closing:
+            self.after(100, self._poll)
 
     def _clear_log(self):
-        self.log_box.config(state="normal")
-        self.log_box.delete("1.0", "end")
-        self.log_box.config(state="disabled")
+        self.txt.configure(state="normal")
+        self.txt.delete("1.0", "end")
+        self.txt.configure(state="disabled")
 
 
 def main():
-    root = tk.Tk()
+    multiprocessing.freeze_support()
+    if multiprocessing.parent_process() is not None:
+        return
+
+    lock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        style = ttk.Style()
-        if "vista" in style.theme_names():
-            style.theme_use("vista")
-        elif "clam" in style.theme_names():
-            style.theme_use("clam")
-    except Exception:
-        pass
-    ExtractorApp(root)
-    root.mainloop()
+        lock.bind(("127.0.0.1", LOCK_PORT))
+    except OSError:
+        lock.close()
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showwarning("Already running", "PDF Text Extractor is already open.")
+        root.destroy()
+        return
+
+    try:
+        ExtractorApp().mainloop()
+    finally:
+        lock.close()
+        shutdown_worker()
 
 
 if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
     main()
