@@ -10,7 +10,7 @@ analyzable format. It started as a Jupyter notebook script and I later
 wrapped it in a GUI so it's easier to run without touching code each time.
 
 
-![screenshot](docs/Screenshot.png)
+![screenshot](docs/APP_GUI.png)
 
 
 ## Features
