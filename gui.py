@@ -14,16 +14,20 @@ LOCK_PORT = 48653
 PDF_URL_COLUMN = "PDF_URL"
 
 COLORS = {
-    "background": "#111827",
-    "surface": "#1f2937",
-    "surface_alt": "#374151",
-    "border": "#4b5563",
-    "text": "#f9fafb",
-    "muted": "#cbd5e1",
-    "primary": "#60a5fa",
-    "primary_dark": "#3b82f6",
-    "success": "#4ade80",
-    "danger": "#fb7185",
+    "background": "#0e1420",
+    "surface": "#161e2e",
+    "surface_alt": "#222d42",
+    "field": "#0b111b",
+    "row_alt": "#111a28",
+    "border": "#2c3a52",
+    "text": "#e6edf7",
+    "muted": "#93a3bd",
+    "primary": "#4f8cff",
+    "primary_hover": "#6ba0ff",
+    "primary_dark": "#3a6fd8",
+    "selection": "#1f3a66",
+    "success": "#34d399",
+    "danger": "#f87171",
     "warning": "#fbbf24",
 }
 
@@ -61,182 +65,243 @@ class ExtractorApp(tk.Tk):
         except tk.TclError:
             pass
 
+        c = COLORS
+        ui = ("Segoe UI", 10)
+        ui_bold = ("Segoe UI", 10, "bold")
+
+        # Defaults for every widget: dark, flat, no white bevels.
         style.configure(
             ".",
-            background=COLORS["background"],
-            foreground=COLORS["text"],
-            font=("Segoe UI", 11),
+            background=c["background"],
+            foreground=c["text"],
+            font=ui,
+            bordercolor=c["border"],
+            lightcolor=c["border"],
+            darkcolor=c["border"],
+            troughcolor=c["field"],
+            focuscolor=c["background"],
+            selectbackground=c["selection"],
+            selectforeground=c["text"],
+            insertcolor=c["text"],
         )
-        style.configure("TFrame", background=COLORS["background"])
-        style.configure(
-            "Card.TFrame",
-            background=COLORS["surface"],
-            bordercolor=COLORS["border"],
-        )
-        style.configure(
-            "TLabel",
-            background=COLORS["background"],
-            foreground=COLORS["text"],
-            font=("Segoe UI", 11),
-        )
+        style.configure("TFrame", background=c["background"])
+        style.configure("Card.TFrame", background=c["surface"], bordercolor=c["border"])
+        style.configure("TLabel", background=c["background"], foreground=c["text"], font=ui)
+        style.configure("Card.TLabel", background=c["surface"], foreground=c["text"], font=ui)
         style.configure(
             "HeaderTitle.TLabel",
-            background=COLORS["surface"],
-            foreground=COLORS["text"],
+            background=c["surface"],
+            foreground=c["text"],
             font=("Segoe UI", 20, "bold"),
         )
         style.configure(
             "HeaderSubtitle.TLabel",
-            background=COLORS["surface"],
-            foreground=COLORS["muted"],
+            background=c["surface"],
+            foreground=c["muted"],
             font=("Segoe UI", 11),
         )
         style.configure(
             "TLabelframe",
-            background=COLORS["surface"],
-            bordercolor=COLORS["border"],
+            background=c["surface"],
+            bordercolor=c["border"],
+            lightcolor=c["surface"],
+            darkcolor=c["surface"],
             borderwidth=1,
             relief="solid",
         )
         style.configure(
             "TLabelframe.Label",
-            background=COLORS["surface"],
-            foreground=COLORS["primary"],
-            font=("Segoe UI", 12, "bold"),
+            background=c["background"],
+            foreground=c["primary"],
+            font=("Segoe UI", 11, "bold"),
         )
-        style.configure(
-            "TEntry",
-            fieldbackground=COLORS["surface"],
-            foreground=COLORS["text"],
-            bordercolor=COLORS["border"],
-            lightcolor=COLORS["border"],
-            darkcolor=COLORS["border"],
-            padding=(10, 8),
-        )
+
+        # Inputs
+        for name in ("TEntry", "TSpinbox"):
+            style.configure(
+                name,
+                fieldbackground=c["field"],
+                foreground=c["text"],
+                bordercolor=c["border"],
+                lightcolor=c["field"],
+                darkcolor=c["field"],
+                insertcolor=c["text"],
+                padding=(8, 6),
+            )
+            style.map(
+                name,
+                bordercolor=[("focus", c["primary"])],
+                lightcolor=[("focus", c["primary"])],
+                darkcolor=[("focus", c["primary"])],
+            )
         style.configure(
             "TSpinbox",
-            fieldbackground=COLORS["surface"],
-            foreground=COLORS["text"],
-            bordercolor=COLORS["border"],
-            arrowcolor=COLORS["muted"],
-            padding=(8, 7),
+            background=c["surface_alt"],
+            arrowcolor=c["muted"],
+            arrowsize=14,
         )
+        style.map("TSpinbox", background=[("active", c["border"])])
+
+        # Buttons
         style.configure(
             "TButton",
-            background=COLORS["surface_alt"],
-            foreground=COLORS["text"],
-            bordercolor=COLORS["border"],
-            lightcolor=COLORS["surface"],
-            darkcolor=COLORS["border"],
-            font=("Segoe UI", 11, "bold"),
-            padding=(16, 10),
+            background=c["surface_alt"],
+            foreground=c["text"],
+            bordercolor=c["border"],
+            lightcolor=c["surface_alt"],
+            darkcolor=c["surface_alt"],
+            font=ui_bold,
+            padding=(18, 9),
         )
         style.map(
             "TButton",
-            background=[("active", "#4b5563"), ("pressed", "#374151")],
-            foreground=[("disabled", COLORS["muted"])],
+            background=[("active", "#2d3b55"), ("pressed", "#1b2536")],
+            foreground=[("disabled", c["muted"])],
         )
         style.configure(
             "Primary.TButton",
-            background=COLORS["primary"],
+            background=c["primary"],
             foreground="#ffffff",
-            bordercolor=COLORS["primary"],
+            bordercolor=c["primary"],
+            lightcolor=c["primary"],
+            darkcolor=c["primary"],
         )
         style.map(
             "Primary.TButton",
             background=[
-                ("active", COLORS["primary_dark"]),
-                ("pressed", "#2563eb"),
-                ("disabled", "#64748b"),
+                ("active", c["primary_hover"]),
+                ("pressed", c["primary_dark"]),
+                ("disabled", "#243252"),
             ],
-            foreground=[("disabled", "#cbd5e1")],
+            foreground=[("disabled", c["muted"])],
+            bordercolor=[("disabled", "#243252")],
+            lightcolor=[("disabled", "#243252")],
+            darkcolor=[("disabled", "#243252")],
         )
         style.configure(
             "Danger.TButton",
-            background="#4a1d28",
-            foreground=COLORS["danger"],
-            bordercolor="#881337",
+            background="#3a1f29",
+            foreground=c["danger"],
+            bordercolor="#7f1d3a",
+            lightcolor="#3a1f29",
+            darkcolor="#3a1f29",
         )
         style.map(
             "Danger.TButton",
             background=[
-                ("active", "#701a32"),
-                ("pressed", "#881337"),
-                ("disabled", "#374151"),
+                ("active", "#52263a"),
+                ("pressed", "#7f1d3a"),
+                ("disabled", c["surface_alt"]),
             ],
-            foreground=[("disabled", "#94a3b8")],
+            foreground=[("disabled", c["muted"])],
+            bordercolor=[("disabled", c["border"])],
+            lightcolor=[("disabled", c["surface_alt"])],
+            darkcolor=[("disabled", c["surface_alt"])],
         )
+
+        # Progress bar
         style.configure(
             "Horizontal.TProgressbar",
-            troughcolor=COLORS["surface_alt"],
-            background=COLORS["primary"],
-            bordercolor=COLORS["border"],
-            lightcolor=COLORS["primary"],
-            darkcolor=COLORS["primary"],
+            troughcolor=c["surface_alt"],
+            background=c["primary"],
+            bordercolor=c["surface_alt"],
+            lightcolor=c["primary"],
+            darkcolor=c["primary"],
+            thickness=14,
         )
+
+        # Scrollbars
+        for name in ("Vertical.TScrollbar", "Horizontal.TScrollbar"):
+            style.configure(
+                name,
+                background=c["surface_alt"],
+                troughcolor=c["field"],
+                bordercolor=c["field"],
+                lightcolor=c["surface_alt"],
+                darkcolor=c["surface_alt"],
+                arrowcolor=c["muted"],
+                arrowsize=14,
+            )
+            style.map(name, background=[("active", c["border"]), ("pressed", c["border"])])
+
+        # Tabs
         style.configure(
             "TNotebook",
-            background=COLORS["background"],
+            background=c["background"],
             borderwidth=0,
+            bordercolor=c["border"],
+            lightcolor=c["background"],
+            darkcolor=c["background"],
+            tabmargins=(0, 6, 0, 0),
         )
         style.configure(
             "TNotebook.Tab",
-            background=COLORS["surface_alt"],
-            foreground=COLORS["muted"],
-            padding=(18, 10),
-            font=("Segoe UI", 11, "bold"),
+            background=c["surface"],
+            foreground=c["muted"],
+            bordercolor=c["border"],
+            lightcolor=c["surface"],
+            darkcolor=c["surface"],
+            padding=(22, 9),
+            font=ui_bold,
         )
         style.map(
             "TNotebook.Tab",
-            background=[
-                ("selected", COLORS["surface"]),
-                ("active", "#4b5563"),
-            ],
-            foreground=[
-                ("selected", COLORS["primary"]),
-                ("active", COLORS["text"]),
-            ],
+            background=[("selected", c["field"]), ("active", c["surface_alt"])],
+            foreground=[("selected", c["primary"]), ("active", c["text"])],
+            lightcolor=[("selected", c["field"])],
+            darkcolor=[("selected", c["field"])],
+            padding=[("selected", (22, 9))],
+            expand=[("selected", (0, 0, 0, 0))],
         )
+
+        # Failed-PDF table
         style.configure(
             "Treeview",
-            background=COLORS["surface"],
-            fieldbackground=COLORS["surface"],
-            foreground=COLORS["text"],
-            bordercolor=COLORS["border"],
-            rowheight=32,
-            font=("Segoe UI", 10),
+            background=c["field"],
+            fieldbackground=c["field"],
+            foreground=c["text"],
+            bordercolor=c["border"],
+            lightcolor=c["field"],
+            darkcolor=c["field"],
+            rowheight=30,
+            font=ui,
         )
         style.configure(
             "Treeview.Heading",
-            background=COLORS["surface_alt"],
-            foreground=COLORS["text"],
-            bordercolor=COLORS["border"],
-            font=("Segoe UI", 10, "bold"),
-            padding=(8, 6),
+            background=c["surface_alt"],
+            foreground=c["text"],
+            bordercolor=c["border"],
+            lightcolor=c["surface_alt"],
+            darkcolor=c["surface_alt"],
+            relief="flat",
+            font=ui_bold,
+            padding=(8, 7),
         )
+        style.map("Treeview.Heading", background=[("active", "#2d3b55")])
         style.map(
             "Treeview",
-            background=[("selected", "#dbeafe")],
-            foreground=[("selected", COLORS["text"])],
+            background=[("selected", c["selection"])],
+            foreground=[("selected", c["text"])],
         )
 
     def _build(self):
-        pad = {"padx": 10, "pady": 5}
+        pad = {"padx": 12, "pady": 6}
         self.columnconfigure(0, weight=1)
         self.rowconfigure(5, weight=1)
 
-        header = ttk.Frame(self, style="Card.TFrame", padding=(18, 14))
+        header = ttk.Frame(self, style="Card.TFrame", padding=(0, 0, 0, 14))
         header.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 4))
+        tk.Frame(header, height=3, bg=COLORS["primary"]).pack(fill="x", pady=(0, 12))
         ttk.Label(
             header,
             text="PDF Text Extractor v2.0",
             style="HeaderTitle.TLabel",
-        ).pack(anchor="w")
+        ).pack(anchor="w", padx=20)
         ttk.Label(
             header,
             text="Extract text from PDFs into a structured CSV file",
             style="HeaderSubtitle.TLabel",
-        ).pack(anchor="w", pady=(2, 0))
+        ).pack(anchor="w", padx=20, pady=(2, 0))
 
         settings = ttk.LabelFrame(self, text="Settings")
         settings.grid(row=1, column=0, sticky="ew", padx=10, pady=10)
@@ -289,8 +354,12 @@ class ExtractorApp(tk.Tk):
             settings, from_=1, to=5000, textvariable=self.var_batch, width=8
         ).grid(row=5, column=1, sticky="w", **pad)
 
+        for child in settings.winfo_children():
+            if isinstance(child, ttk.Label):
+                child.configure(style="Card.TLabel")
+
         buttons = ttk.Frame(self)
-        buttons.grid(row=2, column=0, sticky="ew", padx=10)
+        buttons.grid(row=2, column=0, sticky="ew", padx=10, pady=(0, 2))
         self.btn_start = ttk.Button(
             buttons, text="Start", command=self._start, style="Primary.TButton"
         )
@@ -341,13 +410,18 @@ class ExtractorApp(tk.Tk):
             height=18,
             state="disabled",
             wrap="word",
-            bg=COLORS["surface"],
+            bg=COLORS["field"],
             fg=COLORS["text"],
             insertbackground=COLORS["text"],
+            selectbackground=COLORS["selection"],
+            selectforeground=COLORS["text"],
             relief="flat",
-            padx=12,
-            pady=10,
-            font=("Segoe UI", 10),
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
+            highlightcolor=COLORS["border"],
+            padx=14,
+            pady=12,
+            font=("Consolas", 10),
         )
         self.txt.tag_configure("error", foreground=COLORS["danger"])
         self.txt.tag_configure("warning", foreground=COLORS["warning"])
@@ -380,7 +454,7 @@ class ExtractorApp(tk.Tk):
         failures_scroll.pack(side="right", fill="y")
         failures_horizontal.pack(side="bottom", fill="x")
         self.failures.pack(fill="both", expand=True)
-        self.failures.tag_configure("alternate", background="#263445")
+        self.failures.tag_configure("alternate", background=COLORS["row_alt"])
 
     def _pick_input(self):
         path = filedialog.askopenfilename(
@@ -546,6 +620,7 @@ class ExtractorApp(tk.Tk):
     def _show_completion_dialog(self, status):
         dialog = tk.Toplevel(self)
         dialog.title("Finished")
+        dialog.configure(bg=COLORS["background"])
         dialog.transient(self)
         dialog.resizable(False, False)
 
@@ -578,11 +653,14 @@ class ExtractorApp(tk.Tk):
                 kind, payload = self.q.get_nowait()
                 if kind == "log":
                     self.txt.configure(state="normal")
-                    if payload.startswith(("ERROR:", "Failed")):
+                    lowered = payload.strip().lower()
+                    if lowered.startswith(("error", "failed")):
                         tag = "error"
-                    elif payload.startswith(("Warning:", "Stopping")):
+                    elif lowered.startswith(
+                        ("warning", "stopping", "stopped", "timeout", "retrying")
+                    ):
                         tag = "warning"
-                    elif payload.startswith(("Done", "Progress:")):
+                    elif lowered.startswith(("done", "progress:", "recovered")):
                         tag = "success"
                     else:
                         tag = "normal"
