@@ -1,7 +1,7 @@
-# PDF Lines Extractor
+# PDF Text Extractor v2.0
 
-A small desktop tool that takes a list of PDF URLs from an Excel file, pulls
-out every line of text from every page, and writes it all to a single CSV -
+A desktop tool that takes PDF URLs or local PDF paths from an Excel file,
+extracts the text from every page, and writes it to a single, structured CSV -
 one row per line, with the original Excel columns kept alongside it.
 
 I built this to automate a repetitive data-extraction task I was doing by
@@ -15,7 +15,8 @@ wrapped it in a GUI so it's easier to run without touching code each time.
 
 ## Features
 
-- Point-and-click GUI (Tkinter, no extra install needed beyond Python itself)
+- Dark, point-and-click Tkinter GUI
+- Clear progress, status, log, and failed-PDF panels
 - Per-file timeout, so one slow or broken PDF doesn't stall the whole batch
 - Optional retry with a longer timeout for slow PDFs
 - Visual line grouping based on word positions, including rotated pages
@@ -55,8 +56,11 @@ OCR; OCR itself is not performed.
 Install the Python dependencies:
 
 ```bash
-pip install -r requirements.txt
+py -m pip install -r requirements.txt
 ```
+
+Use `python -m pip` instead of `py -m pip` if that is your Windows Python
+launcher.
 
 ### About the `Customs` module
 
@@ -72,8 +76,10 @@ Install `xlrd` as well as `openpyxl` to enable both `.xls` and `.xlsx` input.
 1. Run the app:
 
    ```bash
-   python gui.py
+   py gui.py
    ```
+
+   On systems where `py` is not available, use `python gui.py` instead.
 
 2. Pick your input Excel file. It needs a `PDF_URL` column containing PDF
     URLs or local PDF paths. PDF URLs must end in `.pdf` (for example
@@ -81,7 +87,8 @@ Install `xlrd` as well as `openpyxl` to enable both `.xls` and `.xlsx` input.
     name, change the `PDF_URL_COLUMN` constant in `gui.py`. Any other columns
     are carried through to the output.
 
-3. Pick where you want the output CSV saved.
+3. Pick where you want the output CSV saved. By default, selecting an input
+   file creates an `<input-name>_output.csv` in the same folder as the input.
 
 4. Adjust the timeout, retry timeout, and batch size if needed.
 
@@ -137,6 +144,10 @@ pdf-lines-extractor/
 ├── Customs.py          # reads PDFs from local paths and HTTP(S) URLs
 ├── sample_input.xlsx   # small public dataset to try the tool with
 ├── requirements.txt
+├── .gitignore
+├── portfolio.json
+├── docs/
+│   └── APP_GUI.png     # application screenshot
 ├── LICENSE
 └── README.md
 ```
@@ -150,8 +161,8 @@ to read, test, or reuse (e.g. from a command-line script) later.
 If you want to hand this to someone without Python installed:
 
 ```bash
-pip install pyinstaller
-pyinstaller --onefile --windowed gui.py
+py -m pip install pyinstaller
+py -m PyInstaller --onefile --windowed gui.py
 ```
 
 The `.exe` will show up in `dist/`. It's not checked into this repo (binary
@@ -166,7 +177,7 @@ MIT - see [LICENSE](LICENSE).
 
 
 ---
-Developed by Bahaa Lasheen
+Developed by BaHaa Lasheen
 
 Documentation drafted with AI assistance, reviewed and refined by me.
 
