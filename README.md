@@ -87,7 +87,9 @@ Install `xlrd` as well as `openpyxl` to enable both `.xls` and `.xlsx` input.
     URLs or local PDF paths. PDF URLs must end in `.pdf` (for example
     `https://arxiv.org/pdf/1706.03762.pdf`). If your column has a different
     name, change the `PDF_URL_COLUMN` constant in `gui.py`. Any other columns
-    are carried through to the output.
+    are carried through to the output. The column names `page`, `line`, and
+    `line_data` are reserved for extraction results and must not be used by the
+    input workbook.
 
 3. Pick where you want the output CSV saved. By default, selecting an input
    file creates an `<input-name>_output.csv` in the same folder as the input.

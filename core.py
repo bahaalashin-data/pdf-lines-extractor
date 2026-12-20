@@ -294,6 +294,13 @@ def run_extraction(
                 f"Column '{url_column}' not found. Available columns: "
                 f"{', '.join(map(str, df_input.columns))}"
             )
+        reserved_columns = {"page", "line", "line_data"}
+        conflicting_columns = reserved_columns.intersection(df_input.columns)
+        if conflicting_columns:
+            raise ValueError(
+                "Input file uses reserved output columns: "
+                f"{', '.join(sorted(conflicting_columns))}."
+            )
 
         groups = {
             source: group
