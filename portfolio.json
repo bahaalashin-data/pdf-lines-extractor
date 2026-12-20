@@ -2,24 +2,31 @@
   "title": "PDF Lines Extractor",
   "label": "Personal project · Desktop tool",
   "order": 2,
-  "tagline": "A desktop tool that turns a list of PDF links in Excel into one flat CSV, one row per line of text.",
+  "tagline": "A desktop tool that extracts text from PDF links or local PDF paths listed in Excel and saves it as a structured CSV.",
   "problem": [
     "Pulling text out of thousands of PDFs was a repetitive manual task.",
     "The output had to be a flat, analyzable format, with the original Excel columns kept alongside it."
   ],
   "solution": [
-    "Reads unique PDF URLs from Excel; for duplicate URLs, the first matching row supplies the output metadata.",
+    "Reads unique PDF URLs or local PDF paths from Excel; for duplicates, the first matching row supplies the output metadata.",
     "Groups extracted words into visually ordered lines, including rotated pages, and writes one CSV row per line.",
     "Uses a warmed parser worker with a per-file timeout, worker restart after timeout or crash, and an optional longer retry.",
     "Writes completed batches to CSV and records failed PDFs in a separate Excel report.",
-    "Frees memory after each batch, designed to stay predictable on runs of 50,000+ PDFs.",
+    "Writes results in batches and runs garbage collection after each batch to help limit memory use.",
     "Detects image-only PDFs that require OCR; OCR is not performed by the tool.",
     "Tkinter GUI with progress, logs, a failed-PDF list, and configurable timeout, retry timeout, and batch size. Stop takes effect after the current file.",
     "Extraction logic (core.py) is separate from the GUI (gui.py), so it can be reused from a script."
   ],
-  "stack": ["Python", "Tkinter", "PyMuPDF", "Pandas", "Excel", "CSV", "PyInstaller (optional build)"],
+  "stack": ["Python", "Tkinter", "PyMuPDF", "Pandas", "openpyxl", "xlrd", "CSV", "PyInstaller (optional build)"],
   "screenshots": [
-    { "src": "docs/APP_GUI.png", "caption": "The desktop interface" }
+    {
+      "src": "docs/final_dialog.png",
+      "caption": "Completed extraction with progress, counts, and processing log"
+    },
+    {
+      "src": "docs/final_failed.png",
+      "caption": "Failed PDFs tab with per-file error details"
+    }
   ],
   "links": []
 }
