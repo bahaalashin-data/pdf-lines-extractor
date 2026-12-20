@@ -13,13 +13,28 @@ from core import run_extraction, shutdown_worker
 LOCK_PORT = 48653
 PDF_URL_COLUMN = "PDF_URL"
 
+COLORS = {
+    "background": "#111827",
+    "surface": "#1f2937",
+    "surface_alt": "#374151",
+    "border": "#4b5563",
+    "text": "#f9fafb",
+    "muted": "#cbd5e1",
+    "primary": "#60a5fa",
+    "primary_dark": "#3b82f6",
+    "success": "#4ade80",
+    "danger": "#fb7185",
+    "warning": "#fbbf24",
+}
+
 
 class ExtractorApp(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("PDF Text Extractor")
-        self.geometry("720x700")
-        self.minsize(640, 700)
+        self.title("PDF Text Extractor v2.0")
+        self.geometry("900x900")
+        self.minsize(900, 860)
+        self.configure(bg=COLORS["background"])
 
         self.q = queue.Queue()
         self.stop_event = threading.Event()
@@ -34,14 +49,197 @@ class ExtractorApp(tk.Tk):
         self.var_retry = tk.IntVar(value=20)
         self.var_batch = tk.IntVar(value=100)
 
+        self._configure_style()
         self._build()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(100, self._poll)
 
+    def _configure_style(self):
+        style = ttk.Style(self)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+
+        style.configure(
+            ".",
+            background=COLORS["background"],
+            foreground=COLORS["text"],
+            font=("Segoe UI", 11),
+        )
+        style.configure("TFrame", background=COLORS["background"])
+        style.configure(
+            "Card.TFrame",
+            background=COLORS["surface"],
+            bordercolor=COLORS["border"],
+        )
+        style.configure(
+            "TLabel",
+            background=COLORS["background"],
+            foreground=COLORS["text"],
+            font=("Segoe UI", 11),
+        )
+        style.configure(
+            "HeaderTitle.TLabel",
+            background=COLORS["surface"],
+            foreground=COLORS["text"],
+            font=("Segoe UI", 20, "bold"),
+        )
+        style.configure(
+            "HeaderSubtitle.TLabel",
+            background=COLORS["surface"],
+            foreground=COLORS["muted"],
+            font=("Segoe UI", 11),
+        )
+        style.configure(
+            "TLabelframe",
+            background=COLORS["surface"],
+            bordercolor=COLORS["border"],
+            borderwidth=1,
+            relief="solid",
+        )
+        style.configure(
+            "TLabelframe.Label",
+            background=COLORS["surface"],
+            foreground=COLORS["primary"],
+            font=("Segoe UI", 12, "bold"),
+        )
+        style.configure(
+            "TEntry",
+            fieldbackground=COLORS["surface"],
+            foreground=COLORS["text"],
+            bordercolor=COLORS["border"],
+            lightcolor=COLORS["border"],
+            darkcolor=COLORS["border"],
+            padding=(10, 8),
+        )
+        style.configure(
+            "TSpinbox",
+            fieldbackground=COLORS["surface"],
+            foreground=COLORS["text"],
+            bordercolor=COLORS["border"],
+            arrowcolor=COLORS["muted"],
+            padding=(8, 7),
+        )
+        style.configure(
+            "TButton",
+            background=COLORS["surface_alt"],
+            foreground=COLORS["text"],
+            bordercolor=COLORS["border"],
+            lightcolor=COLORS["surface"],
+            darkcolor=COLORS["border"],
+            font=("Segoe UI", 11, "bold"),
+            padding=(16, 10),
+        )
+        style.map(
+            "TButton",
+            background=[("active", "#4b5563"), ("pressed", "#374151")],
+            foreground=[("disabled", COLORS["muted"])],
+        )
+        style.configure(
+            "Primary.TButton",
+            background=COLORS["primary"],
+            foreground="#ffffff",
+            bordercolor=COLORS["primary"],
+        )
+        style.map(
+            "Primary.TButton",
+            background=[
+                ("active", COLORS["primary_dark"]),
+                ("pressed", "#2563eb"),
+                ("disabled", "#64748b"),
+            ],
+            foreground=[("disabled", "#cbd5e1")],
+        )
+        style.configure(
+            "Danger.TButton",
+            background="#4a1d28",
+            foreground=COLORS["danger"],
+            bordercolor="#881337",
+        )
+        style.map(
+            "Danger.TButton",
+            background=[
+                ("active", "#701a32"),
+                ("pressed", "#881337"),
+                ("disabled", "#374151"),
+            ],
+            foreground=[("disabled", "#94a3b8")],
+        )
+        style.configure(
+            "Horizontal.TProgressbar",
+            troughcolor=COLORS["surface_alt"],
+            background=COLORS["primary"],
+            bordercolor=COLORS["border"],
+            lightcolor=COLORS["primary"],
+            darkcolor=COLORS["primary"],
+        )
+        style.configure(
+            "TNotebook",
+            background=COLORS["background"],
+            borderwidth=0,
+        )
+        style.configure(
+            "TNotebook.Tab",
+            background=COLORS["surface_alt"],
+            foreground=COLORS["muted"],
+            padding=(18, 10),
+            font=("Segoe UI", 11, "bold"),
+        )
+        style.map(
+            "TNotebook.Tab",
+            background=[
+                ("selected", COLORS["surface"]),
+                ("active", "#4b5563"),
+            ],
+            foreground=[
+                ("selected", COLORS["primary"]),
+                ("active", COLORS["text"]),
+            ],
+        )
+        style.configure(
+            "Treeview",
+            background=COLORS["surface"],
+            fieldbackground=COLORS["surface"],
+            foreground=COLORS["text"],
+            bordercolor=COLORS["border"],
+            rowheight=32,
+            font=("Segoe UI", 10),
+        )
+        style.configure(
+            "Treeview.Heading",
+            background=COLORS["surface_alt"],
+            foreground=COLORS["text"],
+            bordercolor=COLORS["border"],
+            font=("Segoe UI", 10, "bold"),
+            padding=(8, 6),
+        )
+        style.map(
+            "Treeview",
+            background=[("selected", "#dbeafe")],
+            foreground=[("selected", COLORS["text"])],
+        )
+
     def _build(self):
         pad = {"padx": 10, "pady": 5}
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(5, weight=1)
+
+        header = ttk.Frame(self, style="Card.TFrame", padding=(18, 14))
+        header.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 4))
+        ttk.Label(
+            header,
+            text="PDF Text Extractor v2.0",
+            style="HeaderTitle.TLabel",
+        ).pack(anchor="w")
+        ttk.Label(
+            header,
+            text="Extract text from PDFs into a structured CSV file",
+            style="HeaderSubtitle.TLabel",
+        ).pack(anchor="w", pady=(2, 0))
+
         settings = ttk.LabelFrame(self, text="Settings")
-        settings.pack(fill="x", padx=10, pady=10)
+        settings.grid(row=1, column=0, sticky="ew", padx=10, pady=10)
         settings.columnconfigure(1, weight=1)
 
         ttk.Label(settings, text="Input Excel:").grid(
@@ -57,9 +255,10 @@ class ExtractorApp(tk.Tk):
             settings,
             text="Input: Excel file (.xlsx or .xls) with a PDF_URL column.",
             wraplength=560,
+            foreground=COLORS["muted"],
         ).grid(row=1, column=0, columnspan=3, sticky="w", padx=10)
 
-        ttk.Label(settings, text="Output CSV:").grid(
+        ttk.Label(settings, text="Output CSV (default: same folder):").grid(
             row=2, column=0, sticky="w", **pad
         )
         ttk.Entry(settings, textvariable=self.var_output).grid(
@@ -91,25 +290,69 @@ class ExtractorApp(tk.Tk):
         ).grid(row=5, column=1, sticky="w", **pad)
 
         buttons = ttk.Frame(self)
-        buttons.pack(fill="x", padx=10)
-        self.btn_start = ttk.Button(buttons, text="Start", command=self._start)
+        buttons.grid(row=2, column=0, sticky="ew", padx=10)
+        self.btn_start = ttk.Button(
+            buttons, text="Start", command=self._start, style="Primary.TButton"
+        )
         self.btn_start.pack(side="left")
         self.btn_stop = ttk.Button(
-            buttons, text="Stop", command=self._stop, state="disabled"
+            buttons,
+            text="Stop",
+            command=self._stop,
+            state="disabled",
+            style="Danger.TButton",
         )
         self.btn_stop.pack(side="left", padx=8)
 
         self.progress = ttk.Progressbar(self, mode="determinate")
-        self.progress.pack(fill="x", padx=10, pady=(12, 2))
-        self.lbl_stats = ttk.Label(self, text="Ready.")
-        self.lbl_stats.pack(anchor="w", padx=10)
+        self.progress.grid(row=3, column=0, sticky="ew", padx=10, pady=(12, 2))
+        self.lbl_stats = ttk.Label(
+            self,
+            text="Ready.",
+            font=("Segoe UI", 11, "bold"),
+            foreground=COLORS["muted"],
+        )
+        self.lbl_stats.grid(row=4, column=0, sticky="w", padx=10)
+
+        self.footer = ttk.Label(
+            self,
+            text="Developed by BaHaa",
+            cursor="hand2",
+            foreground=COLORS["muted"],
+            font=("Segoe UI", 10, "bold"),
+        )
+        self.footer.grid(row=6, column=0, sticky="e", padx=12, pady=(4, 10))
+        self.footer.bind(
+            "<Enter>",
+            lambda _event: self.footer.configure(foreground=COLORS["primary"]),
+        )
+        self.footer.bind(
+            "<Leave>",
+            lambda _event: self.footer.configure(foreground=COLORS["muted"]),
+        )
 
         self.tabs = ttk.Notebook(self)
-        self.tabs.pack(fill="both", expand=True, padx=10, pady=10)
+        self.tabs.grid(row=5, column=0, sticky="nsew", padx=10, pady=10)
 
         log_frame = ttk.Frame(self.tabs)
         self.tabs.add(log_frame, text="Log")
-        self.txt = tk.Text(log_frame, height=10, state="disabled", wrap="word")
+        self.txt = tk.Text(
+            log_frame,
+            height=18,
+            state="disabled",
+            wrap="word",
+            bg=COLORS["surface"],
+            fg=COLORS["text"],
+            insertbackground=COLORS["text"],
+            relief="flat",
+            padx=12,
+            pady=10,
+            font=("Segoe UI", 10),
+        )
+        self.txt.tag_configure("error", foreground=COLORS["danger"])
+        self.txt.tag_configure("warning", foreground=COLORS["warning"])
+        self.txt.tag_configure("success", foreground=COLORS["success"])
+        self.txt.tag_configure("normal", foreground=COLORS["text"])
         log_scroll = ttk.Scrollbar(log_frame, command=self.txt.yview)
         self.txt.configure(yscrollcommand=log_scroll.set)
         log_scroll.pack(side="right", fill="y")
@@ -137,15 +380,7 @@ class ExtractorApp(tk.Tk):
         failures_scroll.pack(side="right", fill="y")
         failures_horizontal.pack(side="bottom", fill="x")
         self.failures.pack(fill="both", expand=True)
-
-        self.footer = ttk.Label(self, text="Developed by BaHaa", cursor="hand2")
-        self.footer.pack(anchor="e", padx=12, pady=(0, 8))
-        self.footer.bind(
-            "<Enter>", lambda _event: self.footer.configure(foreground="#1769aa")
-        )
-        self.footer.bind(
-            "<Leave>", lambda _event: self.footer.configure(foreground="")
-        )
+        self.failures.tag_configure("alternate", background="#263445")
 
     def _pick_input(self):
         path = filedialog.askopenfilename(
@@ -313,11 +548,23 @@ class ExtractorApp(tk.Tk):
         content = ttk.Frame(dialog, padding=16)
         content.pack(fill="both", expand=True)
         ttk.Label(
-            content, text=status, font=("TkDefaultFont", 10, "bold")
+            content,
+            text=status,
+            font=("Segoe UI", 12, "bold"),
+            foreground=(
+                COLORS["success"]
+                if status.startswith(("Done", "Stopped"))
+                else COLORS["primary"]
+            ),
         ).pack(anchor="w", pady=(0, 12))
-        ttk.Button(content, text="OK", command=dialog.destroy).pack(anchor="e")
+        ttk.Button(
+            content,
+            text="OK",
+            command=dialog.destroy,
+            style="Primary.TButton",
+        ).pack(anchor="e")
         dialog.update_idletasks()
-        dialog.geometry(f"320x{dialog.winfo_reqheight()}")
+        dialog.geometry(f"360x{dialog.winfo_reqheight()}")
         dialog.grab_set()
         dialog.focus_set()
 
@@ -327,7 +574,15 @@ class ExtractorApp(tk.Tk):
                 kind, payload = self.q.get_nowait()
                 if kind == "log":
                     self.txt.configure(state="normal")
-                    self.txt.insert("end", payload + "\n")
+                    if payload.startswith(("ERROR:", "Failed")):
+                        tag = "error"
+                    elif payload.startswith(("Warning:", "Stopping")):
+                        tag = "warning"
+                    elif payload.startswith(("Done", "Progress:")):
+                        tag = "success"
+                    else:
+                        tag = "normal"
+                    self.txt.insert("end", payload + "\n", tag)
                     self.txt.see("end")
                     self.txt.configure(state="disabled")
                 elif kind == "progress":
@@ -343,11 +598,23 @@ class ExtractorApp(tk.Tk):
                         text=(
                             f"{done}/{total}   |   OK: {ok}   "
                             f"Failed: {failed}   (Timeouts: {timeouts})"
-                        )
+                        ),
+                        foreground=(
+                            COLORS["warning"]
+                            if failed or timeouts
+                            else COLORS["success"]
+                        ),
                     )
                 elif kind == "failure":
                     source, comment = payload
-                    self.failures.insert("", "end", values=(source, comment))
+                    row_count = len(self.failures.get_children())
+                    tags = ("alternate",) if row_count % 2 else ()
+                    self.failures.insert(
+                        "",
+                        "end",
+                        values=(source, comment),
+                        tags=tags,
+                    )
                 elif kind == "done":
                     self._finish(payload)
         except queue.Empty:
