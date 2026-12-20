@@ -532,9 +532,13 @@ class ExtractorApp(tk.Tk):
             return
 
         if stats:
-            _done, _total, ok, failed, timeouts = stats
-            counts = f"OK: {ok}   Failed: {failed}   (Timeouts: {timeouts})"
-            self.lbl_stats.configure(text=f"{status}   |   {counts}")
+            done, total, ok, failed, timeouts = stats
+            summary = f"{done}/{total}   |   Done: {ok}   Failed: {failed}"
+            if timeouts:
+                summary += f"   (Timeouts: {timeouts})"
+            if not success:
+                summary = f"{status}   |   {summary}"
+            self.lbl_stats.configure(text=summary)
         else:
             self.lbl_stats.configure(text=status)
         self._show_completion_dialog(status)
@@ -596,8 +600,9 @@ class ExtractorApp(tk.Tk):
                     self.progress["value"] = done
                     self.lbl_stats.configure(
                         text=(
-                            f"{done}/{total}   |   OK: {ok}   "
-                            f"Failed: {failed}   (Timeouts: {timeouts})"
+                            f"{done}/{total}   |   Done: {ok}   "
+                            f"Failed: {failed}"
+                            + (f"   (Timeouts: {timeouts})" if timeouts else "")
                         ),
                         foreground=(
                             COLORS["warning"]
