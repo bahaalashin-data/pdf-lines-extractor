@@ -60,10 +60,10 @@ pip install -r requirements.txt
 
 ### About the `Customs` module
 
-[`Customs.py`](Customs.py) provides the PDF source helpers used by the core.
-It reads local PDFs and downloads HTTP(S) PDFs; PyMuPDF opens and extracts the
-document in the worker process. Its `Fitz_Parse_Safe(urls, how="line")`
-helper remains available for callers that need text page by page.
+[`Customs.py`](Customs.py) provides the PDF source helpers used by the core:
+`Get_local_pdf(path)` reads a local PDF and `Get_URL_PDF(url)` downloads an
+HTTP(S) PDF. Both return the raw bytes; PyMuPDF opens and extracts the document
+in the worker process.
 
 Install `xlrd` as well as `openpyxl` to enable both `.xls` and `.xlsx` input.
 
@@ -84,8 +84,8 @@ Install `xlrd` as well as `openpyxl` to enable both `.xls` and `.xlsx` input.
 
 4. Adjust the timeout, retry timeout, and batch size if needed.
 
-5. Hit **Start**. You can hit **Stop** at any point; the current file finishes
-   before processing stops and the completed batch is saved.
+5. Hit **Start**. You can hit **Stop** at any point; the current file finishes,
+   the results of every file processed so far are saved, and the run stops.
 
 The CSV keeps the original Excel columns and has one row per extracted line.
 Each distinct PDF URL is processed once; if the URL appears multiple times,
@@ -110,7 +110,9 @@ where PDFs load quickly and reliably (roughly 1000 PDFs per 50 seconds in
 practice). If you're pointing this at PDFs on the open internet instead
 (like the sample file above), external servers are slower and less
 predictable - bump this up to 20-30 seconds or you'll see files fail with a
-timeout that would've succeeded given more time.
+timeout that would've succeeded given more time. Note that downloads are also
+capped at 30 seconds inside `Customs.py` (`_DOWNLOAD_TIMEOUT`); if your server
+is slower than that, raise this constant as well.
 
 **Retry timeout: 20 seconds.** A file that reaches the initial timeout is
 retried once with this longer timeout. Set it to `0` to disable retries.
@@ -122,8 +124,8 @@ retried once with this longer timeout. Set it to `0` to disable retries.
 - *memory* - each batch is garbage-collected (`gc.collect()`) once it's
   written, so 100 keeps memory use predictable even on a run of 50,000+ PDFs
 
-Both are exposed in the UI, so there's no need to touch the code to change
-them for a different workload.
+The timeout, retry timeout, and batch size are all exposed in the UI, so
+there's no need to touch the code to change them for a different workload.
 
 ## Project structure
 
@@ -131,11 +133,9 @@ them for a different workload.
 pdf-lines-extractor/
 ├── gui.py              # Tkinter interface
 ├── core.py             # extraction / batching / CSV-writing logic
-├── Customs.py          # PyMuPDF-based PDF parsing helper
+├── Customs.py          # reads PDFs from local paths and HTTP(S) URLs
 ├── sample_input.xlsx   # small public dataset to try the tool with
 ├── requirements.txt
-├── tests/
-│   └── test_core.py    # parser and extraction tests
 ├── LICENSE
 └── README.md
 ```

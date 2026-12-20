@@ -17,7 +17,7 @@
     "Tkinter GUI with progress, logs, a failed-PDF list, and configurable timeout, retry timeout, and batch size. Stop takes effect after the current file.",
     "Extraction logic (core.py) is separate from the GUI (gui.py), so it can be reused from a script."
   ],
-  "stack": ["Python", "Tkinter", "PyMuPDF", "Pandas", "Excel", "CSV", "PyInstaller"],
+  "stack": ["Python", "Tkinter", "PyMuPDF", "Pandas", "Excel", "CSV", "PyInstaller (optional build)"],
   "screenshots": [
     { "src": "docs/Screenshot.png", "caption": "The desktop interface" }
   ],

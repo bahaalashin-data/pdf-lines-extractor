@@ -26,6 +26,7 @@ class ExtractorApp(tk.Tk):
         self.worker_thread = None
         self.closing = False
         self.last_error = None
+        self.last_stats = None
 
         self.var_input = tk.StringVar()
         self.var_output = tk.StringVar()
@@ -233,6 +234,7 @@ class ExtractorApp(tk.Tk):
 
         self.stop_event.clear()
         self.last_error = None
+        self.last_stats = None
         for item in self.failures.get_children():
             self.failures.delete(item)
         self._clear_log()
@@ -277,28 +279,30 @@ class ExtractorApp(tk.Tk):
         self.q.put(("stats", (done, total, ok, failed, timeouts)))
 
     def _on_done(self, success):
-        if self.closing:
+        self.q.put(("done", success))
+
+    def _finish(self, success):
+        self._set_running(False)
+        stats = self.last_stats
+        if success:
+            status = "Done!"
+        elif self.stop_event.is_set():
+            status = f"Stopped. {stats[0]}/{stats[1]} processed." if stats else "Stopped."
+        else:
+            messagebox.showerror(
+                "Error",
+                self.last_error or "Extraction failed. Check the log for details.",
+            )
+            self.lbl_stats.configure(text="Finished with errors; see the log.")
             return
 
-        def update():
-            if self.closing:
-                return
-            self._set_running(False)
-            if success:
-                status = "Done!"
-            elif self.stop_event.is_set():
-                status = "Stopped."
-            else:
-                messagebox.showerror(
-                    "Error",
-                    self.last_error or "Extraction failed. Check the log for details.",
-                )
-                self.lbl_stats.configure(text="Finished with errors; see the log.")
-                return
+        if stats:
+            _done, _total, ok, failed, timeouts = stats
+            counts = f"OK: {ok}   Failed: {failed}   (Timeouts: {timeouts})"
+            self.lbl_stats.configure(text=f"{status}   |   {counts}")
+        else:
             self.lbl_stats.configure(text=status)
-            self._show_completion_dialog(status)
-
-        self.after(0, update)
+        self._show_completion_dialog(status)
 
     def _show_completion_dialog(self, status):
         dialog = tk.Toplevel(self)
@@ -331,6 +335,7 @@ class ExtractorApp(tk.Tk):
                     self.progress["maximum"] = max(total, 1)
                     self.progress["value"] = done
                 elif kind == "stats":
+                    self.last_stats = payload
                     done, total, ok, failed, timeouts = payload
                     self.progress["maximum"] = max(total, 1)
                     self.progress["value"] = done
@@ -343,6 +348,8 @@ class ExtractorApp(tk.Tk):
                 elif kind == "failure":
                     source, comment = payload
                     self.failures.insert("", "end", values=(source, comment))
+                elif kind == "done":
+                    self._finish(payload)
         except queue.Empty:
             pass
         if not self.closing:
