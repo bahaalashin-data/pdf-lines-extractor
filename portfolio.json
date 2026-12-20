@@ -19,7 +19,7 @@
   ],
   "stack": ["Python", "Tkinter", "PyMuPDF", "Pandas", "Excel", "CSV", "PyInstaller (optional build)"],
   "screenshots": [
-    { "src": "docs/Screenshot.png", "caption": "The desktop interface" }
+    { "src": "docs/APP_GUI.png", "caption": "The desktop interface" }
   ],
   "links": []
 }
