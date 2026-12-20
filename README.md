@@ -141,17 +141,18 @@ there's no need to touch the code to change them for a different workload.
 
 ```
 pdf-lines-extractor/
-├── gui.py              # Tkinter interface
-├── core.py             # extraction / batching / CSV-writing logic
 ├── Customs.py          # reads PDFs from local paths and HTTP(S) URLs
-├── sample_input.xlsx   # small public dataset to try the tool with
+├── core.py             # extraction, batching, and CSV-writing logic
+├── gui.py              # Tkinter interface
 ├── requirements.txt
-├── .gitignore
+├── sample_input.xlsx   # sample input workbook
 ├── portfolio.json
-├── docs/
-│   └── APP_GUI.png     # application screenshot
+├── .gitignore
 ├── LICENSE
-└── README.md
+├── README.md
+└── docs/               # application screenshots
+    ├── final_dialog.png
+    └── final_failed.png
 ```
 
 `core.py` and `gui.py` are kept separate on purpose - the extraction logic
