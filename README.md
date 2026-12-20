@@ -76,9 +76,10 @@ Install `xlrd` as well as `openpyxl` to enable both `.xls` and `.xlsx` input.
    ```
 
 2. Pick your input Excel file. It needs a `PDF_URL` column containing PDF
-    URLs or local PDF paths. If your column has a different name, change the
-    `PDF_URL_COLUMN` constant in `gui.py`. Any other columns are carried
-    through to the output.
+    URLs or local PDF paths. PDF URLs must end in `.pdf` (for example
+    `https://arxiv.org/pdf/1706.03762.pdf`). If your column has a different
+    name, change the `PDF_URL_COLUMN` constant in `gui.py`. Any other columns
+    are carried through to the output.
 
 3. Pick where you want the output CSV saved.
 
